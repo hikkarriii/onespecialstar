@@ -619,7 +619,7 @@
 
   <div class="footer-note" aria-hidden="true">сделано с теплом · для тебя</div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <audio id="audio" src="music.mp3" preload="none" loop></audio>
+  <audio id="audio" src="music.mp3" preload="auto" loop></audio>
 
   <script>
     // Текст стихотворения намеренно сохранён в исходной формулировке.
@@ -717,7 +717,29 @@
         : '<span>Дальше</span><span class="button-arrow" aria-hidden="true">→</span>';
     }
 
+    function setMusicUI(isPlaying) {
+      musicButton.classList.toggle('playing', isPlaying);
+      musicButton.setAttribute('aria-pressed', String(isPlaying));
+      musicButton.setAttribute('aria-label', isPlaying ? 'Выключить музыку' : 'Включить музыку');
+      musicLabel.textContent = isPlaying ? 'музыка играет' : 'музыка выключена';
+    }
+
+    async function playMusic() {
+      try {
+        // Вызов play() выполняется в обработчике нажатия пользователя,
+        // поэтому Safari на iPhone и другие браузеры могут разрешить звук.
+        await audio.play();
+        setMusicUI(true);
+      } catch (error) {
+        setMusicUI(false);
+        showToast('Не удалось включить музыку. Проверь, что music.mp3 лежит рядом с index.html.');
+      }
+    }
+
     document.getElementById('beginButton').addEventListener('click', () => {
+      // Музыка запускается одновременно с началом открытки — по первому нажатию.
+      // Полностью автоматически со звуком при открытии страницы браузеры часто запрещают.
+      playMusic();
       intro.hidden = true;
       poem.hidden = false;
       renderStanza();
@@ -743,23 +765,12 @@
       }
     });
 
-    musicButton.addEventListener('click', async () => {
+    musicButton.addEventListener('click', () => {
       if (audio.paused) {
-        try {
-          await audio.play();
-          musicButton.classList.add('playing');
-          musicButton.setAttribute('aria-pressed', 'true');
-          musicButton.setAttribute('aria-label', 'Выключить музыку');
-          musicLabel.textContent = 'музыка играет';
-        } catch (error) {
-          showToast('Добавь свой трек рядом с index.html и назови его music.mp3.');
-        }
+        playMusic();
       } else {
         audio.pause();
-        musicButton.classList.remove('playing');
-        musicButton.setAttribute('aria-pressed', 'false');
-        musicButton.setAttribute('aria-label', 'Включить музыку');
-        musicLabel.textContent = 'музыка выключена';
+        setMusicUI(false);
       }
     });
 
@@ -768,12 +779,8 @@
       musicButton.setAttribute('aria-pressed', 'false');
       musicLabel.textContent = 'музыка выключена';
     });
-    audio.addEventListener('pause', () => {
-      musicButton.classList.remove('playing');
-      musicButton.setAttribute('aria-pressed', 'false');
-      musicButton.setAttribute('aria-label', 'Включить музыку');
-      musicLabel.textContent = 'музыка выключена';
-    });
+    audio.addEventListener('pause', () => setMusicUI(false));
+    audio.addEventListener('play', () => setMusicUI(true));
 
     // Ambient star field: small, slow-moving points of light.
     const sky = document.getElementById('sky');
